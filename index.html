@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PDP Shop the Look Sticky Button Demo</title>
+    <style>
+      :root {
+        --ink: #171717;
+        --muted: #66615b;
+        --paper: #fbfaf7;
+        --line: #ddd8d0;
+        --accent: #0f6f64;
+        --accent-dark: #0a4f48;
+        --soft: #f0eee8;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--paper);
+        font-family: Arial, Helvetica, sans-serif;
+        line-height: 1.5;
+      }
+
+      img {
+        display: block;
+        width: 100%;
+      }
+
+      .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        min-height: 64px;
+        padding: 0 32px;
+        border-bottom: 1px solid var(--line);
+        background: rgba(251, 250, 247, 0.94);
+        backdrop-filter: blur(10px);
+      }
+
+      .brand {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .site-nav {
+        display: flex;
+        gap: 20px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .pdp {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+        align-items: start;
+        gap: 48px;
+        width: min(1440px, 100%);
+        margin: 0 auto;
+        padding: 32px;
+      }
+
+      .media-gallery {
+        display: grid;
+        gap: 18px;
+      }
+
+      .product-image {
+        position: relative;
+        min-height: 82vh;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        background: var(--soft);
+      }
+
+      .product-image img {
+        height: 100%;
+        min-height: 82vh;
+        object-fit: cover;
+      }
+
+      .image-label {
+        position: absolute;
+        left: 18px;
+        bottom: 18px;
+        padding: 8px 12px;
+        background: rgba(251, 250, 247, 0.9);
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .product-image.has-shop-anchor .image-label {
+        top: 18px;
+        bottom: auto;
+      }
+
+      .product-info {
+        position: sticky;
+        top: 96px;
+        padding: 8px 0 32px;
+      }
+
+      .eyebrow {
+        margin: 0 0 8px;
+        color: var(--muted);
+        font-size: 13px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0 0 12px;
+        font-size: clamp(32px, 4vw, 54px);
+        font-weight: 500;
+        line-height: 1.05;
+      }
+
+      .price {
+        margin: 0 0 22px;
+        font-size: 22px;
+        font-weight: 700;
+      }
+
+      .description {
+        max-width: 56ch;
+        margin: 0 0 28px;
+        color: #3f3b36;
+      }
+
+      .option-group {
+        margin: 0 0 24px;
+        border: 0;
+        padding: 0;
+      }
+
+      .option-group legend {
+        margin-bottom: 10px;
+        font-weight: 700;
+      }
+
+      .sizes {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .size-option input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .size-option span {
+        display: grid;
+        min-height: 44px;
+        place-items: center;
+        border: 1px solid var(--line);
+        background: #fff;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .size-option input:checked + span {
+        border-color: var(--ink);
+        background: var(--ink);
+        color: #fff;
+      }
+
+      .add-to-cart,
+      .shop-look-button {
+        width: 100%;
+        min-height: 54px;
+        border: 0;
+        background: var(--ink);
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .add-to-cart:hover,
+      .shop-look-button:hover {
+        background: #000;
+      }
+
+      .details {
+        display: grid;
+        gap: 14px;
+        margin-top: 28px;
+        padding-top: 24px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .details p {
+        margin: 0;
+      }
+
+      .shop-look-button {
+        background: var(--accent);
+        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.2);
+        transition: background 160ms ease;
+      }
+
+      .shop-look-button:hover {
+        background: var(--accent-dark);
+      }
+
+      .shop-look-anchor {
+        position: absolute;
+        left: 40px;
+        bottom: 40px;
+        z-index: 5;
+        width: min(280px, calc(100% - 80px));
+        min-height: 54px;
+      }
+
+      .shop-look-button.is-fixed {
+        position: fixed;
+        z-index: 30;
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22);
+      }
+
+      @media (max-width: 900px) {
+        .site-header {
+          padding: 0 18px;
+        }
+
+        .site-nav {
+          display: none;
+        }
+
+        .pdp {
+          grid-template-columns: 1fr;
+          gap: 24px;
+          padding: 18px;
+        }
+
+        .product-info {
+          position: static;
+          order: -1;
+        }
+
+        .product-image,
+        .product-image img {
+          min-height: 72vh;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header" aria-label="Demo store header">
+      <div class="brand">Atelier Demo</div>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <span>New Arrivals</span>
+        <span>Ready to Wear</span>
+        <span>Editorial</span>
+      </nav>
+    </header>
+
+    <main class="pdp">
+      <section class="media-gallery" aria-label="Product media gallery">
+        <figure class="product-image">
+          <img src="https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1200&q=80" alt="Model wearing the linen utility dress, full look">
+          <figcaption class="image-label">Image 1</figcaption>
+        </figure>
+
+        <figure class="product-image has-shop-anchor">
+          <img src="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=1200&q=80" alt="Model wearing the linen utility dress from the side">
+          <div id="shop-look-start-anchor" class="shop-look-anchor">
+            <button id="shop-look-button" class="shop-look-button" type="button">Shop the Look</button>
+          </div>
+          <figcaption class="image-label">Image 2</figcaption>
+        </figure>
+
+        <figure class="product-image">
+          <img src="https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=1200&q=80" alt="Close view of dress fabric and waist tie">
+          <figcaption class="image-label">Image 3</figcaption>
+        </figure>
+
+        <figure class="product-image has-shop-anchor">
+          <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1200&q=80" alt="Styled look with jacket and dress">
+          <div id="shop-look-end-anchor" class="shop-look-anchor"></div>
+          <figcaption class="image-label">Image 4</figcaption>
+        </figure>
+
+        <figure class="product-image">
+          <img src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1200&q=80" alt="Model seated wearing the linen dress">
+          <figcaption class="image-label">Image 5</figcaption>
+        </figure>
+
+        <figure class="product-image">
+          <img src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=1200&q=80" alt="Detail shot of dress neckline">
+          <figcaption class="image-label">Image 6</figcaption>
+        </figure>
+
+        <figure class="product-image">
+          <img src="https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=1200&q=80" alt="Model walking outdoors in a neutral look">
+          <figcaption class="image-label">Image 7</figcaption>
+        </figure>
+
+        <figure class="product-image">
+          <img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=1200&q=80" alt="Close portrait for styled product gallery">
+          <figcaption class="image-label">Image 8</figcaption>
+        </figure>
+
+        <figure class="product-image">
+          <img src="https://images.unsplash.com/photo-1485968579580-b6d095142e6e?auto=format&fit=crop&w=1200&q=80" alt="Full outfit styling with accessories">
+          <figcaption class="image-label">Image 9</figcaption>
+        </figure>
+
+        <figure class="product-image">
+          <img src="https://images.unsplash.com/photo-1545291730-faff8ca1d4b0?auto=format&fit=crop&w=1200&q=80" alt="Final lifestyle image for product gallery">
+          <figcaption class="image-label">Image 10</figcaption>
+        </figure>
+      </section>
+
+      <aside class="product-info" aria-label="Product information">
+        <p class="eyebrow">New Season</p>
+        <h1>Linen Utility Midi Dress</h1>
+        <p class="price">$248</p>
+        <p class="description">
+          A softly structured midi dress cut from garment-washed linen with a removable waist tie,
+          oversized patch pockets, and an easy column silhouette designed for warm days and layered evenings.
+        </p>
+
+        <form>
+          <fieldset class="option-group">
+            <legend>Select size</legend>
+            <div class="sizes">
+              <label class="size-option">
+                <input type="radio" name="size" value="xs">
+                <span>XS</span>
+              </label>
+              <label class="size-option">
+                <input type="radio" name="size" value="s" checked>
+                <span>S</span>
+              </label>
+              <label class="size-option">
+                <input type="radio" name="size" value="m">
+                <span>M</span>
+              </label>
+              <label class="size-option">
+                <input type="radio" name="size" value="l">
+                <span>L</span>
+              </label>
+              <label class="size-option">
+                <input type="radio" name="size" value="xl">
+                <span>XL</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <button class="add-to-cart" type="button">Add to Cart</button>
+        </form>
+
+        <div class="details" aria-label="Product details">
+          <p>Color: Stone olive</p>
+          <p>Fit: Relaxed through the body with an adjustable waist.</p>
+          <p>Materials: 100% linen shell with corozo buttons.</p>
+          <p>Care: Machine wash cold, line dry.</p>
+        </div>
+      </aside>
+    </main>
+
+    <script>
+      const startAnchor = document.querySelector("#shop-look-start-anchor");
+      const endAnchor = document.querySelector("#shop-look-end-anchor");
+      const shopLookButton = document.querySelector("#shop-look-button");
+
+      let ticking = false;
+
+      function moveButtonTo(anchor) {
+        if (shopLookButton.parentElement !== anchor) {
+          anchor.append(shopLookButton);
+        }
+      }
+
+      /*
+        Sticky handoff logic:
+        - The real button starts inside the Image 2 anchor, 40px from bottom-left.
+        - When that anchor reaches the fixed viewport coordinate, the same button
+          is moved to the fixed layer using the anchor's exact current rect.
+        - When the Image 4 anchor reaches that same coordinate, the same button is
+          moved into Image 4 so it continues scrolling naturally from there.
+      */
+      function updateShopLookHandoff() {
+        ticking = false;
+
+        const buttonHeight = shopLookButton.offsetHeight;
+        const fixedTop = window.innerHeight - 40 - buttonHeight;
+        const startRect = startAnchor.getBoundingClientRect();
+        const endRect = endAnchor.getBoundingClientRect();
+
+        let nextMode = "start";
+
+        if (endRect.top <= fixedTop) {
+          nextMode = "end";
+        } else if (startRect.top <= fixedTop) {
+          nextMode = "fixed";
+        }
+
+        if (nextMode === "fixed") {
+          moveButtonTo(document.body);
+          shopLookButton.classList.add("is-fixed");
+          shopLookButton.style.left = `${startRect.left}px`;
+          shopLookButton.style.top = `${fixedTop}px`;
+          shopLookButton.style.width = `${startRect.width}px`;
+        } else {
+          moveButtonTo(nextMode === "end" ? endAnchor : startAnchor);
+          shopLookButton.classList.remove("is-fixed");
+          shopLookButton.removeAttribute("style");
+        }
+
+      }
+
+      function requestHandoffUpdate() {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(updateShopLookHandoff);
+        }
+      }
+
+      window.addEventListener("scroll", requestHandoffUpdate, { passive: true });
+      window.addEventListener("resize", requestHandoffUpdate);
+      updateShopLookHandoff();
+    </script>
+  </body>
+</html>
