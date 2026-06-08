@@ -376,12 +376,70 @@
     </main>
 
     <script>
+      /*
+        Sticky handoff overview
+        ------------------------
+        Purpose:
+          Make one "Shop the Look" button feel attached to Image 2, then sticky
+          during the transition, then attached to Image 4. The user should see a
+          single object moving through these states, not separate duplicated CTAs.
+
+        Inputs from the DOM:
+          startAnchor: the absolutely positioned button anchor inside Image 2.
+          endAnchor: the matching empty anchor inside Image 4.
+          shopLookButton: the single real button that is moved between anchors
+            and the document body.
+
+        Outputs to the DOM:
+          start mode: button is a child of startAnchor and scrolls with Image 2.
+          fixed mode: button is a child of body with position: fixed.
+          end mode: button is a child of endAnchor and scrolls with Image 4.
+
+        Scroll states:
+          1. Before Image 2 reaches the sticky line:
+             Button remains visually attached to Image 2.
+          2. After Image 2 reaches the sticky line, before Image 4 reaches it:
+             Button is fixed at the same screen coordinate.
+          3. Once Image 4 reaches the sticky line:
+             Button attaches into Image 4 and normal page scrolling resumes.
+
+        State transitions:
+          start -> fixed: Image 2's anchor reaches the button's pinned viewport
+            position.
+          fixed -> end: Image 4's anchor reaches that same pinned viewport
+            position.
+          end -> fixed -> start can also happen in reverse when scrolling upward.
+      */
       const startAnchor = document.querySelector("#shop-look-start-anchor");
       const endAnchor = document.querySelector("#shop-look-end-anchor");
       const shopLookButton = document.querySelector("#shop-look-button");
 
+      /*
+        Scroll and resize can fire many times per frame. This flag lets us batch
+        all of those events into one layout read/write cycle with
+        requestAnimationFrame.
+
+        User-visible outcome:
+          The button position updates once per animation frame, which reduces
+          flicker risk while still feeling immediate during scrolling.
+      */
       let ticking = false;
 
+      /*
+        Purpose:
+          Move the one real button into the active container without creating
+          duplicate markup.
+
+        Input:
+          anchor is either:
+            - startAnchor, the Image 2 overlay position
+            - document.body, the fixed-position layer
+            - endAnchor, the Image 4 overlay position
+
+        Output:
+          The button's parent changes only when needed. Avoiding unnecessary
+          append operations helps keep the handoff visually stable.
+      */
       function moveButtonTo(anchor) {
         if (shopLookButton.parentElement !== anchor) {
           anchor.append(shopLookButton);
@@ -389,35 +447,216 @@
       }
 
       /*
-        Sticky handoff logic:
-        - The real button starts inside the Image 2 anchor, 40px from bottom-left.
-        - When that anchor reaches the fixed viewport coordinate, the same button
-          is moved to the fixed layer using the anchor's exact current rect.
-        - When the Image 4 anchor reaches that same coordinate, the same button is
-          moved into Image 4 so it continues scrolling naturally from there.
+        Purpose:
+          Decide which visual state the button should be in for the current
+          scroll position, then apply the smallest DOM/style changes needed to
+          make that state visible.
+
+        Inputs:
+          window.innerHeight: viewport height in pixels.
+          shopLookButton.offsetHeight: rendered button height.
+          startAnchor.getBoundingClientRect(): Image 2 anchor position relative
+            to the viewport.
+          endAnchor.getBoundingClientRect(): Image 4 anchor position relative
+            to the viewport.
+
+        Outputs:
+          nextMode = "start": button is attached to Image 2.
+          nextMode = "fixed": button is pinned to the viewport.
+          nextMode = "end": button is attached to Image 4.
+
+        User experience:
+          startRect.top > fixedTop
+            Button remains attached to Image 2.
+
+          startRect.top <= fixedTop and endRect.top > fixedTop
+            Button detaches from Image 2 and becomes sticky.
+
+          endRect.top <= fixedTop
+            Button stops being sticky and attaches to Image 4.
       */
       function updateShopLookHandoff() {
         ticking = false;
 
+        /*
+          buttonHeight is the rendered height of the CTA.
+
+          Where it comes from:
+            offsetHeight reads the actual layout height after CSS has been
+            applied. In this demo it is usually about 54px because the CSS sets
+            min-height: 54px.
+
+          Typical values:
+            54px -> normal desktop/mobile button
+            60px-70px -> possible if font settings or content change
+
+          Why this matters:
+            The sticky coordinate is based on the button's top edge, but the
+            design requirement is "40px from the bottom." We subtract the button
+            height so the bottom edge lands 40px above the viewport bottom.
+        */
         const buttonHeight = shopLookButton.offsetHeight;
+
+        /*
+          fixedTop is the viewport Y coordinate where the sticky button's top
+          edge should be pinned.
+
+          Formula:
+            viewport height - desired bottom gap - rendered button height
+
+          Example on a 900px tall viewport:
+            window.innerHeight = 900
+            bottom gap = 40
+            buttonHeight = 54
+            fixedTop = 900 - 40 - 54 = 806
+
+          User-visible meaning:
+            While sticky, the button's top is 806px from the top of the viewport,
+            so its bottom sits exactly 40px from the viewport bottom.
+        */
         const fixedTop = window.innerHeight - 40 - buttonHeight;
+
+        /*
+          startRect describes the Image 2 anchor's current viewport position.
+
+          Where it comes from:
+            getBoundingClientRect() returns coordinates relative to the visible
+            browser viewport, not the full document.
+
+          startRect.top examples:
+            1800px -> Image 2 anchor is far below the viewport
+            1200px -> user is approaching Image 2
+            806px  -> Image 2 anchor has reached the sticky line on a 900px
+                     viewport with a 54px button
+            300px  -> Image 2 anchor has already moved upward through the
+                     viewport
+            -500px -> Image 2 anchor is above the viewport
+
+          startRect.left and startRect.width are also used later so the fixed
+          button keeps the same horizontal position and width it had inside
+          Image 2 at the moment of detachment.
+        */
         const startRect = startAnchor.getBoundingClientRect();
+
+        /*
+          endRect describes the matching Image 4 anchor's viewport position.
+
+          endRect.top examples:
+            2600px -> Image 4 is still far below the viewport
+            1200px -> Image 4 is approaching
+            806px  -> Image 4 anchor has reached the sticky button's pinned
+                     position on the example viewport
+            500px  -> Image 4 anchor has moved past the sticky line
+
+          Why we compare it to fixedTop:
+            The visual handoff should happen when the Image 4 anchor arrives at
+            the exact screen position currently occupied by the fixed button.
+            At that point, moving the real button into Image 4 should look like
+            an attachment rather than a jump.
+        */
         const endRect = endAnchor.getBoundingClientRect();
 
+        /*
+          Default mode is "start" because the natural initial state is the button
+          living inside Image 2. The comparisons below only promote the button
+          out of that state after the relevant anchors reach the sticky line.
+        */
         let nextMode = "start";
 
+        /*
+          End handoff check
+          -----------------
+          endRect.top = distance from the Image 4 anchor's top edge to the top
+          of the viewport.
+
+          fixedTop = the top-edge position where the sticky button is pinned.
+
+          Example:
+            endRect.top = 760px
+            fixedTop = 806px
+
+          Since 760 <= 806, the Image 4 anchor has reached or passed the sticky
+          button's position. The user should now see the button reattach to
+          Image 4 and scroll naturally with that image.
+
+          This check runs before the Image 2 check because Image 4 is the final
+          destination. Once the end anchor has reached the sticky line, it should
+          win over any earlier state.
+        */
         if (endRect.top <= fixedTop) {
           nextMode = "end";
+
+        /*
+          Start handoff check
+          -------------------
+          startRect.top = distance from the Image 2 anchor's top edge to the top
+          of the viewport.
+
+          fixedTop = the top-edge position where the sticky button should remain
+          pinned while travelling between images.
+
+          Example:
+            startRect.top = 790px
+            fixedTop = 806px
+
+          Since 790 <= 806, the Image 2 anchor has just moved past the sticky
+          line. If the button stayed inside Image 2, it would continue scrolling
+          upward and away from the intended viewport position. Instead, the user
+          should see it detach from Image 2 and hold steady as a fixed element.
+
+          If this condition is false, Image 2 has not reached the handoff point
+          yet, so the button remains attached to Image 2.
+        */
         } else if (startRect.top <= fixedTop) {
           nextMode = "fixed";
         }
 
+        /*
+          Fixed mode output
+          -----------------
+          The button is moved to document.body so position: fixed is calculated
+          against the viewport instead of an image container.
+
+          We copy values from startRect:
+            left  -> keeps the same 40px-from-image-left visual placement
+            width -> keeps the same button width used in the image overlay
+
+          We use fixedTop:
+            top -> pins the button so its bottom is 40px from the viewport
+                   bottom.
+
+          Example:
+            startRect.left = 72px
+            startRect.width = 280px
+            fixedTop = 806px
+
+          The fixed button appears at left: 72px, top: 806px, width: 280px.
+          That matches where the Image 2 overlay was at the moment it detached,
+          which is what prevents a visible jump.
+        */
         if (nextMode === "fixed") {
           moveButtonTo(document.body);
           shopLookButton.classList.add("is-fixed");
           shopLookButton.style.left = `${startRect.left}px`;
           shopLookButton.style.top = `${fixedTop}px`;
           shopLookButton.style.width = `${startRect.width}px`;
+
+        /*
+          Anchored mode output
+          --------------------
+          In "start" mode, the button lives in Image 2's anchor.
+          In "end" mode, the button lives in Image 4's anchor.
+
+          Removing the inline fixed styles gives control back to the CSS anchor:
+            position: absolute
+            left: 40px
+            bottom: 40px
+
+          User-visible outcome:
+            - Before the sticky journey, the CTA looks like part of Image 2.
+            - After the handoff, the CTA looks like part of Image 4 and scrolls
+              away naturally with the rest of the gallery.
+        */
         } else {
           moveButtonTo(nextMode === "end" ? endAnchor : startAnchor);
           shopLookButton.classList.remove("is-fixed");
@@ -426,6 +665,23 @@
 
       }
 
+      /*
+        Purpose:
+          Schedule the handoff update for the next animation frame.
+
+        Inputs:
+          scroll events: user moves through the gallery.
+          resize events: viewport height changes, which changes fixedTop.
+
+        Output:
+          updateShopLookHandoff() runs at most once per rendered frame.
+
+        Why this exists:
+          The browser may emit many scroll events before it paints the next
+          frame. Reading layout on every event can cause visual stutter. Batching
+          the work keeps the interaction smooth without changing the handoff
+          thresholds.
+      */
       function requestHandoffUpdate() {
         if (!ticking) {
           ticking = true;
@@ -433,6 +689,15 @@
         }
       }
 
+      /*
+        Event wiring:
+          scroll -> recalculates which anchor has reached the sticky line.
+          resize -> recalculates fixedTop because viewport height may change.
+
+        Initial run:
+          Handles refreshed pages or deep links where the browser restores a
+          scroll position that is already in the middle of the handoff journey.
+      */
       window.addEventListener("scroll", requestHandoffUpdate, { passive: true });
       window.addEventListener("resize", requestHandoffUpdate);
       updateShopLookHandoff();
